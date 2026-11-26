@@ -1,0 +1,56 @@
+# Apuntes de frontend que no me matan
+## Generalidades
+
+* la barra lateral izquierda me gusta, pero no me gusta que sea permanente, haz que se pueda contraer.
+
+* Cuando hay 2 bloques, arriba y abajo, en las selecciones de fecha o en las selecciones de varios, de los personalizados sale debajo del formulario de abajo y no permite seleccionar
+
+* El lenguaje tiene que ser bastante mas formal
+
+* El chat de comisionista y accionista hazlo con websocket no con consultas periodicas (Toca tocar el backend)
+
+* Tener varios roles no cambia nada por que siempre muestra la interfaz del ultimo rol colocado, haz que los roles se asocien a funcionalidades de la barra lateral y salgan mas o menos segun eso, por otro lado permite que no todos sean accinonistas, que si deben tener al menos un rol, pero no necesesariamente accionista
+
+##Frente al accionista
+
+En el inicio deberia poder acceder a watchlist, mi portafolio y en la equina inferior derecha un iconito para poder acceder al chat con comisionista y arribita el icono para ir a la interfaz de comisionista.
+
+Para mi no tiene sentido que la watchlist sea una pestaña en el lateral (que si), pero, creo que desde el inicio deberia poder ver mi watchlist, 
+
+En la seccion de operar en permite ver por velas y por avg,y quita el emoji de 🔔 Avisarme de un precio de AAPL
+
+Agrega como tootips explicando que es eso de Market, Limit, Stop loss y Take profit
+
+en ordenes cuando uno escoge la fecha en el filtro de desde y hasta sale la predeterminada de html, creo que hay re utilizable de eso
+
+En portafolio me gusta el Realiza tu primera compra, pero dejalo en el centro con un boton debajo para ir un poco mas estilizado, ademas ten en cuenta colocar a cuanto lo compre no solo en cuanto esta y el % de ganancia o perdida del mismo si son varias compras a diferentes permite desglosar pero muestra la media (entiendo que hay que afectar el backend para esto)
+
+La tabla de movimientos en la pestaña de fondos, no se ve como una tabla
+
+Watchlist el seleccion de agregar acción se ve como muy simplon, blanco y predeterminado ademas cuando sale vacio haz que aparezca en el centro como, "No tienes nada pineado en la watchlist |agregar|" o algo así, 
+
+Alertas me gusta
+
+En premium aun no hay nada, esta bien hasta que llegen los requerimientos propios
+
+En la pestaña de reportes la fecha de Desde y Hasta seleccionable sale con formato default
+
+Me gusta mucho toda la parte de Mi comisionista, aun faltan requerimientos y una claridad de como funciona eso, pero esta muy bien
+
+En general el Frontend de accionista esta bien hecho, me gusta mucho y cubre todas las espectativas que tenia, muchas gracias claude.
+
+
+## Comisionista
+
+Para empezar deja que meta el nombre de la accion no me parece, hay muchas formas de equivocarse, hazlo un select y haz que apareza el avg de la accion y se desea un modal lateral con la grafica de avg y velas
+
+Agrega una columna que diga al comisinista por realizar ese movimiento cuanto le quedo a el y cuanto al accionista.
+
+Dale en la izquina inferior derecha un boton para abrir los chats pendientes y seleccionar entre diferentes accionistas su interfaz concreta
+
+
+
+
+
+
+
