@@ -1,0 +1,268 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{fancyvrb}
+\usepackage{fvextra}
+\usepackage{hyperref}
+\usepackage{enumitem}
+
+\definecolor{ok}{HTML}{1B7F3B}
+\definecolor{falta}{HTML}{B3261E}
+\newcommand{\cumple}{\textcolor{ok}{\textbf{Cumple}}}
+\newcommand{\falta}{\textcolor{falta}{\textbf{Pendiente}}}
+\newcommand{\cod}[1]{\texttt{#1}}
+\fvset{fontsize=\footnotesize,frame=single,framesep=2mm}
+
+\newcommand{\evidencia}[2]{%
+  \begin{figure}[H]\centering
+  \includegraphics[width=\linewidth]{img/#1}
+  \caption{#2}\label{fig:#1}
+  \end{figure}}
+
+\title{Verificación de inf02 (RabbitMQ) en la VPS\\
+\large AUD-130 · S3-02 · Bus de eventos con canal crítico y de soporte}
+\author{Daniel Mateo Ballesteros Molina}
+\date{2 de noviembre de 2026}
+
+\begin{document}
+\maketitle
+
+\section*{Veredicto}
+
+\textbf{Sí: con las pruebas de este documento, la parte técnica de la tarea queda
+cubierta.} La topología existe completa, lo que cubre el criterio HU-04 · CA1, y
+pasaron las tres pruebas funcionales: Shovel, DLQ y durabilidad. Para cerrar
+AUD-130 solo falta la revisión de otra persona y moverla en Jira.
+
+La revisión se hizo en dos partes. A las 19:38--19:48 se tomaron capturas de la
+consola, se publicó un mensaje de prueba y se reinició el contenedor. A las
+20:27--20:28 se volvió a revisar por SSH con \cod{rabbitmqctl} y
+\cod{rabbitmqadmin} dentro de \cod{acciones-ud-inf02}, se hizo la prueba
+controlada de la DLQ y se limpiaron los mensajes de prueba.
+
+\begin{table}[H]\centering
+\begin{tabularx}{\linewidth}{@{}lXl@{}}
+\toprule
+Punto de la tarea & Evidencia & Estado \\
+\midrule
+Vhosts \cod{/critico} y \cod{/soporte} & Fig.~\ref{fig:vhosts.png} & \cumple \\
+Exchange \cod{acciones.eventos} topic durable en cada vhost & Fig.~\ref{fig:exchanges.png} & \cumple \\
+Cola durable por consumidor, cada una con DLQ & Fig.~\ref{fig:colas.png}, §\ref{sec:final} & \cumple \\
+Política con \cod{x-max-length} & Fig.~\ref{fig:politicas.png} & \cumple \\
+Shovel \cod{critico-a-soporte} en \emph{running} & Fig.~\ref{fig:shovel.png}, §\ref{sec:final} & \cumple \\
+Un usuario por servicio, sin \cod{guest} & Fig.~\ref{fig:usuarios.png} & \cumple \\
+Prueba del Shovel (\cod{/critico} $\rightarrow$ \cod{/soporte}) & §\ref{sec:shovel} & \cumple \\
+Prueba de DLQ (rechazo sin reencolar) & §\ref{sec:dlq} & \cumple \\
+Prueba de durabilidad (reinicio) & §\ref{sec:durabilidad} & \cumple \\
+Convención de nombres & §\ref{sec:convencion} & \cumple \\
+Limpieza de los mensajes de prueba & §\ref{sec:final} & \cumple \\
+Revisión de otra persona y Jira (\emph{Listo} $\rightarrow$ \emph{VERIFICADO}) & --- & \falta \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Topología}
+
+\begin{itemize}[leftmargin=*]
+\item \textbf{Vhosts.} Existen \cod{/critico} y \cod{/soporte}, ambos en
+  \emph{running}. El vhost \cod{/} solo lo usa \cod{admin}
+  (Fig.~\ref{fig:vhosts.png}).
+\item \textbf{Exchanges.} En los dos vhosts están \cod{acciones.eventos}
+  (\emph{topic}, durable) y \cod{acciones.dlx} (\emph{direct}), que recibe los
+  mensajes muertos (Fig.~\ref{fig:exchanges.png}).
+\item \textbf{Colas.} En \cod{/critico} están \cod{ms01}, \cod{ms04}, \cod{ms05} y
+  \cod{ms06}. En \cod{/soporte} están \cod{ms07}, \cod{ms08}, \cod{ms09},
+  \cod{ms10}, \cod{ms12} y \cod{ms13}. Cada una tiene su cola \cod{msNN.eventos}
+  (durable, con \cod{DLX} y \cod{DLK}) y su \cod{msNN.eventos.dlq}. También está
+  \cod{shovel.soporte}. Coincide con \cod{inf02\_consumidores} del rol
+  \cod{bases\_datos} de inf05-Ansible (Fig.~\ref{fig:colas.png}).
+\item \textbf{Políticas.} \cod{limite-colas} limita \cod{/critico} a 10\,000
+  mensajes con \cod{reject-publish}, así el publicador reintenta desde su outbox, y
+  \cod{/soporte} a 20\,000 con \cod{drop-head}. \cod{limite-dlq} limita cada DLQ a
+  10\,000 y \cod{limite-shovel} limita la cola del Shovel a 50\,000
+  (Fig.~\ref{fig:politicas.png}).
+\item \textbf{Usuarios.} Hay 16: \cod{admin}, \cod{ms01} a \cod{ms14} y
+  \cod{shovel}. No existe \cod{guest} y cada servicio solo ve sus vhosts
+  (Fig.~\ref{fig:usuarios.png}).
+\end{itemize}
+
+\section{Prueba del Shovel}\label{sec:shovel}
+
+A las 19:45 se publicó a mano, en \cod{acciones.eventos} de \cod{/critico}, un
+mensaje con clave \cod{UsuarioRegistrado} y cuerpo \cod{\{"Prueba":"Controlada"\}}
+(Fig.~\ref{fig:publicar.png}). Antes de publicar, \cod{ms08}, \cod{ms09} y
+\cod{ms10} de \cod{/soporte} tenían 3 mensajes cada una
+(Fig.~\ref{fig:colas.png}). Después tenían 4. Al mirar el contenido de
+\cod{ms08.eventos} sin sacarlo de la cola (\cod{ack\_requeue\_true}), el cuarto
+mensaje es el de prueba. Llegó a \cod{/soporte} aunque solo se publicó en
+\cod{/critico}, así que el único camino posible es el Shovel:
+
+\begin{Verbatim}
+exchange          routing key        cuerpo
+acciones.eventos  UsuarioRegistrado  (evento real de ms01, eventId 7d2d8a9d-...)
+acciones.eventos  UsuarioRegistrado  (evento real de ms01, eventId afea88b5-...)
+acciones.eventos  UsuarioRegistrado  (evento real de ms01, eventId a4bff763-...)
+acciones.eventos  UsuarioRegistrado  {"Prueba":"Controlada"}   delivery_mode: 2
+\end{Verbatim}
+
+Además, los tres mensajes anteriores son eventos \cod{UsuarioRegistrado}
+\emph{reales} que publicó ms01 entre el 28 y el 30 de octubre, con su
+\cod{eventId}, \cod{productor} y \cod{delivery\_mode: 2}. Es decir, el flujo
+ms01 $\rightarrow$ \cod{/critico} $\rightarrow$ Shovel $\rightarrow$
+\cod{/soporte} ya funcionaba en producción. Este documento omite los datos
+personales de esos eventos.
+
+\section{Prueba de DLQ}\label{sec:dlq}
+
+\subsection*{a) Rechazo de un consumidor real (ms05, \cod{/critico})}
+ms05 está conectado a \cod{ms05.eventos}, que enlaza \cod{UsuarioRegistrado}. Al
+recibir el mensaje de prueba lo rechazó sin reencolar, porque no tiene la forma
+de un evento válido. RabbitMQ lo mandó por \cod{acciones.dlx} a
+\cod{ms05.eventos.dlq} y le agregó el encabezado \cod{x-death}:
+
+\begin{Verbatim}
+cola: ms05.eventos.dlq     exchange: acciones.dlx   routing key: ms05.eventos
+x-death: [{count: 1, exchange: acciones.eventos, queue: ms05.eventos,
+           reason: rejected, routing-keys: [UsuarioRegistrado]}]
+cuerpo: {"Prueba":"Controlada"}
+\end{Verbatim}
+
+\subsection*{b) Rechazo controlado (ms08, ms09 y ms10, \cod{/soporte})}
+En estas colas el mensaje de prueba era el último, detrás de los tres eventos
+reales. Un \emph{Get message} con \emph{Reject requeue false} desde la consola se
+habría llevado primero los eventos reales. Por eso se usó un consumidor AMQP
+(Python, \cod{pika}) que recibe todos los mensajes, rechaza sin reencolar
+\emph{solo} el de prueba y devuelve los demás a su cola:
+
+\begin{Verbatim}
+== ANTES 2026-11-02T20:27:32-05:00
+/soporte ms08.eventos 4    /soporte ms08.eventos.dlq 0
+/soporte ms09.eventos 4    /soporte ms09.eventos.dlq 0
+/soporte ms10.eventos 4    /soporte ms10.eventos.dlq 0
+== PRUEBA
+ms08.eventos: 4 leídos; 1 rechazado a la DLQ; 3 reales devueltos
+ms09.eventos: 4 leídos; 1 rechazado a la DLQ; 3 reales devueltos
+ms10.eventos: 4 leídos; 1 rechazado a la DLQ; 3 reales devueltos
+== DESPUES 2026-11-02T20:27:42-05:00
+/soporte ms08.eventos 3    /soporte ms08.eventos.dlq 1
+/soporte ms09.eventos 3    /soporte ms09.eventos.dlq 1
+/soporte ms10.eventos 3    /soporte ms10.eventos.dlq 1
+\end{Verbatim}
+
+Y en \cod{ms08.eventos.dlq}:
+
+\begin{Verbatim}
+exchange: acciones.dlx   routing key: ms08.eventos
+x-death: [{count: 1, exchange: acciones.eventos, queue: ms08.eventos,
+           reason: rejected, routing-keys: [UsuarioRegistrado]}]
+cuerpo: {"Prueba":"Controlada"}
+\end{Verbatim}
+
+\section{Prueba de durabilidad}\label{sec:durabilidad}
+
+\begin{Verbatim}
+publicación del mensaje de prueba   2026-11-02 19:45 (-05)
+rechazo de ms05 a su DLQ            2026-11-02 19:45:44 (-05)
+reinicio (docker restart)           2026-11-02 19:48:50 (-05)  StartedAt 00:48:50Z
+hostname del contenedor             inf02 (fijo)
+volumen                             rabbitmq_data (db14) -> /var/lib/rabbitmq
+estado tras el reinicio             healthy
+\end{Verbatim}
+
+En la revisión de las 20:27, 39 minutos \emph{después} del reinicio
+(Fig.~\ref{fig:reinicio.png}), seguían ahí las 21 colas, el Shovel en
+\emph{running} y todos los mensajes persistentes. Los 3 eventos reales y el de
+prueba estaban en \cod{ms08}, \cod{ms09} y \cod{ms10}, y el de prueba también en
+\cod{ms05.eventos.dlq}. El contador \emph{Forwarded} del Shovel volvió a 0, lo
+cual es normal porque es una estadística en memoria. Ningún mensaje se perdió.
+
+El log de RabbitMQ lo confirma (Anexo~\ref{anx:reinicio}). A las 00:48:50 UTC
+detiene los vhosts y cierra los almacenes de mensajes persistentes. A las 00:48:55
+\emph{recupera} 12 colas clásicas en \cod{/soporte} y 9 en \cod{/critico}, y el
+Shovel vuelve a conectarse a los dos vhosts. A las 00:49:00 ms05 se reconecta solo.
+
+\textbf{Observación:} ms01 no se había reconectado a las 20:28. Lo esperable en
+Spring AMQP es que abra la conexión al publicar su siguiente evento. Conviene
+confirmarlo con el próximo registro de usuario: debe llegar a \cod{ms05.eventos}
+y, por el Shovel, a \cod{ms08}, \cod{ms09} y \cod{ms10}.
+
+\section{Convención de nombres}\label{sec:convencion}
+
+\begin{table}[H]\centering
+\begin{tabularx}{\linewidth}{@{}lX@{}}
+\toprule
+Elemento & Nombre \\
+\midrule
+Vhosts & \cod{/critico} (identidad, mercados, órdenes, ejecución, saldo) y \cod{/soporte} (notificaciones, auditoría, reportes, tiempo real) \\
+Exchange de eventos & \cod{acciones.eventos}, \emph{topic}, durable, en cada vhost \\
+Exchange de mensajes muertos & \cod{acciones.dlx}, \emph{direct} \\
+Cola de un consumidor & \cod{msNN.eventos} (por ejemplo, \cod{ms05.eventos}) \\
+DLQ & \cod{msNN.eventos.dlq}, enlazada a \cod{acciones.dlx} con clave \cod{msNN.eventos} \\
+Clave de enrutamiento & El nombre del evento tal cual: \cod{UsuarioRegistrado}, \cod{OrdenLista}\ldots; \cod{\#} para recibirlos todos (ms08, ms09) \\
+Shovel & \cod{critico-a-soporte}: cola \cod{shovel.soporte} de \cod{/critico} (enlace \cod{\#}) $\rightarrow$ \cod{acciones.eventos} de \cod{/soporte} \\
+Usuarios & Uno por servicio (\cod{msNN}), más \cod{shovel} y \cod{admin}; sin \cod{guest} \\
+Mensajes & \cod{delivery\_mode: 2} (persistentes), \cod{message\_id} = \cod{eventId}, \cod{type} = nombre del evento \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+La descripción de AUD-130 en Jira pone \cod{usuario.registrado} como ejemplo de
+clave. Lo que configura el rol es \cod{UsuarioRegistrado}; conviene corregir la
+descripción.
+
+\section{Limpieza y estado final}\label{sec:final}
+
+Las cuatro DLQ que tenían el mensaje de prueba se purgaron, después de comprobar
+que no tenían nada más: \cod{ms05.eventos.dlq}, \cod{ms08.eventos.dlq},
+\cod{ms09.eventos.dlq} y \cod{ms10.eventos.dlq}. También se borraron el script y
+la imagen de Python usados en la VPS. Estado a las 20:28:
+
+\begin{Verbatim}
+/critico  shovel.soporte 0 (1 consumidor)   ms05.eventos 0 (1 consumidor)
+/critico  ms01, ms04, ms06 .eventos y todas las .dlq en 0
+/soporte  ms08.eventos 3   ms09.eventos 3   ms10.eventos 3   (eventos reales)
+/soporte  ms07, ms12, ms13 .eventos y todas las .dlq en 0
+shovel    critico-a-soporte  dynamic  running
+\end{Verbatim}
+
+Los 3 eventos reales de ms08, ms09 y ms10 se dejaron a propósito: esos servicios
+aún no consumen y los procesarán cuando se desplieguen.
+
+\clearpage
+\section*{Anexo: capturas de la consola}
+
+\evidencia{vhosts.png}{Vhosts \cod{/critico} y \cod{/soporte} en \emph{running}.}
+\evidencia{exchanges.png}{Exchanges \cod{acciones.eventos} (topic) y \cod{acciones.dlx} (direct) en los dos vhosts.}
+\evidencia{colas.png}{Colas por consumidor con DLQ y políticas (19:42, antes de la publicación de prueba).}
+\evidencia{politicas.png}{Políticas \cod{limite-colas}, \cod{limite-dlq} y \cod{limite-shovel}.}
+\evidencia{shovel.png}{Shovel \cod{critico-a-soporte} en \emph{running}.}
+\evidencia{usuarios.png}{Usuarios: uno por servicio, \cod{shovel} y \cod{admin}; sin \cod{guest}.}
+\evidencia{publicar.png}{Publicación manual de \cod{UsuarioRegistrado} en \cod{acciones.eventos} de \cod{/critico}.}
+\evidencia{overview.png}{\emph{Overview} antes del reinicio: el total en cola pasa de 9 a 13 tras la publicación.}
+\evidencia{reinicio.png}{Reinicio del contenedor \cod{acciones-ud-inf02}.}
+
+\clearpage
+\section*{Anexo: logs de la sesión de verificación}\label{anx:sesion}
+Salida de los comandos ejecutados en la VPS dentro de \cod{acciones-ud-inf02}.
+Los datos personales de los eventos reales aparecen como \cod{[omitido]}. Archivo:
+\cod{logs/sesion-verificacion.log}.
+
+\VerbatimInput[fontsize=\scriptsize,breaklines,breakanywhere]{logs/sesion-verificacion.log}
+
+\clearpage
+\section*{Anexo: log de RabbitMQ durante el reinicio}\label{anx:reinicio}
+Extracto de \cod{docker logs acciones-ud-inf02} entre 00:48:00 y 00:50:30 UTC
+(19:48--19:50 en Bogotá): apagado, recuperación de colas y reconexión del Shovel.
+El log completo, sin las autenticaciones repetidas de \cod{admin} de la consola,
+está en \cod{logs/rabbitmq-reinicio-completo.log}.
+
+\VerbatimInput[fontsize=\scriptsize,breaklines,breakanywhere]{logs/rabbitmq-reinicio-resumen.log}
+
+\end{document}

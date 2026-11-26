@@ -1,0 +1,43 @@
+00:48:49.935547+00:00 [info] <0.1115.0> closing AMQP connection (127.0.0.1:34668 -> 127.0.0.1:5672 - Shovel critico-a-soporte, vhost: '/critico', user: 'shovel', duration: '9D, 21H, 7M, 22s')
+00:48:49.937407+00:00 [info] <0.1146.0> closing AMQP connection (127.0.0.1:34678 -> 127.0.0.1:5672 - Shovel critico-a-soporte, vhost: '/soporte', user: 'shovel', duration: '9D, 21H, 7M, 22s')
+00:48:50.005796+00:00 [warning] <0.202802.0> Closing AMQP connection <0.202802.0> (172.20.0.17:58898 -> 172.20.0.6:5672, vhost: '/critico', user: 'ms05'): broker forced connection closure with reason 'shutdown'
+00:48:50.005757+00:00 [warning] <0.85341.0> Closing AMQP connection <0.85341.0> (172.20.0.11:35128 -> 172.20.0.6:5672 - rabbitConnectionFactory#6e4dfd4d:0, vhost: '/critico', user: 'ms01'): broker forced connection clos
+00:48:50.011565+00:00 [info] <0.885.0> Virtual host '/critico' is stopping
+00:48:50.011555+00:00 [info] <0.791.0> Virtual host '/soporte' is stopping
+00:48:50.012903+00:00 [info] <0.207592.0> Closing all connections in vhost '/critico' on node 'rabbit@inf02' because the vhost is stopping
+00:48:50.011873+00:00 [info] <0.864.0> Virtual host '/' is stopping
+00:48:50.014613+00:00 [info] <0.207593.0> Closing all connections in vhost '/soporte' on node 'rabbit@inf02' because the vhost is stopping
+00:48:50.016746+00:00 [info] <0.207594.0> Closing all connections in vhost '/' on node 'rabbit@inf02' because the vhost is stopping
+00:48:50.020890+00:00 [info] <0.874.0> Stopping message store for directory '/var/lib/rabbitmq/mnesia/rabbit@inf02/msg_stores/vhosts/628WB79CIFDYO9LJI6DKMI09L/msg_store_persistent'
+00:48:50.044880+00:00 [info] <0.871.0> Stopping message store for directory '/var/lib/rabbitmq/mnesia/rabbit@inf02/msg_stores/vhosts/628WB79CIFDYO9LJI6DKMI09L/msg_store_transient'
+00:48:50.058644+00:00 [info] <0.815.0> Stopping message store for directory '/var/lib/rabbitmq/mnesia/rabbit@inf02/msg_stores/vhosts/9XHPKJJ9Y0Z84YQJA2W1T7UU9/msg_store_persistent'
+00:48:50.059242+00:00 [info] <0.904.0> Stopping message store for directory '/var/lib/rabbitmq/mnesia/rabbit@inf02/msg_stores/vhosts/AJFD66OWK2A0YMHKNZB6P7BWW/msg_store_persistent'
+00:48:50.077796+00:00 [info] <0.812.0> Stopping message store for directory '/var/lib/rabbitmq/mnesia/rabbit@inf02/msg_stores/vhosts/9XHPKJJ9Y0Z84YQJA2W1T7UU9/msg_store_transient'
+00:48:50.078236+00:00 [info] <0.901.0> Stopping message store for directory '/var/lib/rabbitmq/mnesia/rabbit@inf02/msg_stores/vhosts/AJFD66OWK2A0YMHKNZB6P7BWW/msg_store_transient'
+00:48:55.547696+00:00 [info] <0.209.0> Running boot step rabbit_global_local_shovel_counters defined by app rabbitmq_shovel
+00:48:55.573691+00:00 [info] <0.209.0> Running boot step rabbit_shovel_parameters defined by app rabbitmq_shovel
+00:48:55.622727+00:00 [info] <0.791.0> Started message store of type persistent for vhost '/soporte'
+00:48:55.632600+00:00 [info] <0.791.0> Recovering 12 queues of type rabbit_classic_queue took 50ms
+00:48:55.632678+00:00 [info] <0.791.0> Recovering 0 queues of type rabbit_quorum_queue took 0ms
+00:48:55.632759+00:00 [info] <0.791.0> Recovering 0 queues of type rabbit_stream_queue took 0ms
+00:48:55.649794+00:00 [info] <0.864.0> Started message store of type persistent for vhost '/'
+00:48:55.649958+00:00 [info] <0.864.0> Recovering 0 queues of type rabbit_classic_queue took 11ms
+00:48:55.650023+00:00 [info] <0.864.0> Recovering 0 queues of type rabbit_quorum_queue took 0ms
+00:48:55.650650+00:00 [info] <0.864.0> Recovering 0 queues of type rabbit_stream_queue took 0ms
+00:48:55.665465+00:00 [info] <0.885.0> Started message store of type persistent for vhost '/critico'
+00:48:55.672446+00:00 [info] <0.885.0> Recovering 9 queues of type rabbit_classic_queue took 16ms
+00:48:55.672566+00:00 [info] <0.885.0> Recovering 0 queues of type rabbit_quorum_queue took 0ms
+00:48:55.672740+00:00 [info] <0.885.0> Recovering 0 queues of type rabbit_stream_queue took 0ms
+00:48:55.675027+00:00 [info] <0.209.0> Running boot step rabbit_local_shovel_protocol defined by app rabbitmq_shovel
+00:48:55.681756+00:00 [info] <0.209.0> Running boot step rabbit_amqp091_shovel_protocol defined by app rabbitmq_shovel
+00:48:55.686613+00:00 [info] <0.209.0> Running boot step rabbit_amqp10_shovel_protocol defined by app rabbitmq_shovel
+00:48:55.777961+00:00 [info] <0.1050.0> Mirrored supervisor: this node is the sole reachable member, deleting all child records for group rabbit_shovel_dyn_worker_sup_sup
+00:48:55.783283+00:00 [info] <0.1053.0> Shovel 'critico-a-soporte' in virtual host '/critico' will now try to connect...
+00:48:55.793857+00:00 [info] <0.1108.0> started TCP listener on [::]:5672
+00:48:55.821979+00:00 [info] <0.1115.0> connection 127.0.0.1:59196 -> 127.0.0.1:5672 has a client-provided name: Shovel critico-a-soporte
+00:48:55.822177+00:00 [info] <0.1115.0> User 'shovel' authenticated successfully
+00:48:55.840043+00:00 [info] <0.1146.0> connection 127.0.0.1:59206 -> 127.0.0.1:5672 has a client-provided name: Shovel critico-a-soporte
+00:48:55.840154+00:00 [info] <0.1146.0> User 'shovel' authenticated successfully
+00:48:55.927405+00:00 [info] <0.952.0> Server startup complete; 6 plugins started.
+00:48:55.927405+00:00 [info] <0.952.0>  * rabbitmq_shovel_management
+00:48:55.927405+00:00 [info] <0.952.0>  * rabbitmq_shovel

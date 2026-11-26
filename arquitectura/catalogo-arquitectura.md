@@ -12,7 +12,7 @@
 3. [Microservicios (ms01–ms14)](#3-microservicios-ms01ms14)
 4. [Almacenamiento y volúmenes (db01–db17)](#4-almacenamiento-y-volúmenes-db01db17)
 5. [Infraestructura (inf01–inf04)](#5-infraestructura-inf01inf04)
-6. [APIs externas (ext01–ext07)](#6-apis-externas-ext01ext07)
+6. [APIs externas (ext01–ext08)](#6-apis-externas-ext01ext08)
 7. [Catálogo de eventos](#7-catálogo-de-eventos)
 8. [Decisiones transversales](#8-decisiones-transversales)
 9. [Pendientes por verificar](#9-pendientes-por-verificar)
@@ -45,7 +45,7 @@
 | Lenguajes | Datos | Infraestructura | Externos |
 |---|---|---|---|
 | 🐍 Python · ☕ Java · 🟪 C# · 🐹 Go | 🐘 PostgreSQL · 🍃 MongoDB · 🟥 Redis | 🟩 Nginx · 🐇 RabbitMQ | 🦙 Alpaca · 📈 Alpha Vantage · 🔷 Polygon.io |
-| 🟦 TypeScript (Node.js) · 💎 Ruby · 🐪 Perl · 💧 Elixir | 🔍 Elasticsearch · 🪵 Loki · 💾 volumen · 📂 carpeta del host | 🐳 Docker · 🚚 Grafana Alloy · ⚡ WebSocket | 📱 Twilio · ✉️ SendGrid · 💳 Stripe |
+| 🟦 TypeScript (Node.js) · 💎 Ruby · 🐪 Perl · 💧 Elixir | 🔍 Elasticsearch · 🪵 Loki · 💾 volumen · 📂 carpeta del host | 🐳 Docker · 🚚 Grafana Alloy · ⚡ WebSocket | 📱 Twilio · ✉️ Resend · 💳 Stripe |
 
 En las recomendaciones de lenguaje, **≈** significa empate técnico: cualquiera de los dos es la mejor opción y la diferencia la pondrá el contexto del equipo.
 
@@ -64,7 +64,7 @@ En las recomendaciones de lenguaje, **≈** significa empate técnico: cualquier
 | **ms05** | Ejecución | Trading | 🐍 Python | db01·bd_ejecucion | ext01 |
 | **ms06** | Portafolio y Fondos | Trading | ☕ Java ≈ 🟪 C# | db01·bd_portafolio · db02 · db04 | — |
 | **ms07** | Alertas y Watchlist | Mercado | 🐹 Go | db01·bd_alertas · db05 · db04 | — |
-| **ms08** | Notificaciones | Transparencia | 🟦 TypeScript (Node.js) ≈ 🐍 Python | db03·mdb_notificaciones | ext05, ext06 |
+| **ms08** | Notificaciones | Transparencia | 🟦 TypeScript (Node.js) ≈ 🐍 Python | db03·mdb_notificaciones | ext05, ext06, ext08 |
 | **ms09** | Auditoría y Cumplimiento | Transparencia | 🐍 Python | db06 · db01·bd_cumplimiento | — |
 | **ms10** | Reportes y Analítica | Transparencia | 🐍 Python | db01·bd_reportes · db02 | — |
 | **ms11** | Suscripciones | Cuenta | 💎 Ruby ≈ 🐍 Python ≈ 🟦 TypeScript (Node.js) | db01·bd_suscripciones | ext07 |
@@ -115,6 +115,8 @@ En las recomendaciones de lenguaje, **≈** significa empate técnico: cualquier
 | GET · PUT | `/usuarios/me/preferencias/notificaciones` | Eventos a notificar y canales (SMS, Email, WhatsApp). |
 | GET · PUT | `/usuarios/me/preferencias/visualizacion` | Tipo de vista, orden y ocultar activos de menor peso. |
 | GET · PUT | `/usuarios/me/preferencias/operaciones` | Tipo de orden por defecto, límite diario y doble autorización. |
+| PUT · DELETE | `/usuarios/me/avatar` | Sube (PNG, JPG/JPEG, WebP → PNG circular con transparencia en db21) o quita la foto de perfil (AUD-232). |
+| GET | `/usuarios/{id}/avatar` | Imagen de perfil: foto o avatar predeterminado de color derivado del UUID; permisos comisionista ↔ cliente con ms12. |
 | GET | `/admin/usuarios` | Listado de usuarios con filtros (administrador). |
 | PATCH | `/admin/usuarios/{id}/roles` | Asigna o retira roles. |
 | PATCH | `/admin/usuarios/{id}/estado` | Cambia el estado: activo u Operaciones Restringidas. |
@@ -123,6 +125,7 @@ En las recomendaciones de lenguaje, **≈** significa empate técnico: cualquier
 
 - 💾 db01 · `bd_identidad`: usuarios, credenciales (hash), roles, perfil, intereses, preferencias, outbox.
 - 💾 db05 · `mfa:{userId}`, `mfa:intentos:{userId}`, `jwt:deny:{jti}`.
+- ☁️ db21 · contenedor `avatares`: avatar predeterminado (SVG) y foto de perfil (PNG circular) por usuario (AUD-232).
 - **Publica:** `UsuarioRegistrado`, `PreferenciasActualizadas`, `UsuarioEstadoCambiado`
 - **Consume:** UsuarioRestringido / RestriccionLevantada (ms09); SuscripcionActivada / SuscripcionCancelada (ms11); CuentaBrokerCreada (ms05)
 - **Externo:** El código MFA se entrega por ms08 mediante un endpoint interno síncrono, nunca por el bus de eventos.
@@ -580,7 +583,7 @@ En las recomendaciones de lenguaje, **≈** significa empate técnico: cualquier
 - Copia local de preferencias de cada usuario (desde `PreferenciasActualizadas`).
 - Resolución de destinatarios: el usuario, los suscritos a un mercado, el comisionista, cumplimiento.
 - Plantillas por evento y por canal.
-- Envío por SMS y WhatsApp (Twilio) y por correo (SendGrid).
+- Envío por SMS y WhatsApp (Twilio), por correo (Resend; antes SendGrid, cambiado el 27-oct) y por Telegram (bot con long polling).
 - Envío inmediato del código MFA por endpoint interno, sin pasar por el bus.
 - Resumen diario de operaciones programado para quien lo pidió.
 - Reintentos con espera, cola de mensajes muertos y deduplicación.
@@ -605,7 +608,8 @@ En las recomendaciones de lenguaje, **≈** significa empate técnico: cualquier
 - 💾 db03 · `mdb_notificaciones`: plantillas, preferencias replicadas e historial de envíos.
 - **Consume:** Prácticamente todos los eventos de negocio (vhost `/soporte`)
 - **Externo:** ext05 Twilio (SMS y WhatsApp)
-- **Externo:** ext06 SendGrid (correo)
+- **Externo:** ext06 Resend (correo)
+- **Externo:** ext08 Telegram Bot API (canal adicional, se apaga con `TELEGRAM_ACTIVO`)
 
 #### Lenguajes recomendados
 
@@ -1033,6 +1037,8 @@ En las recomendaciones de lenguaje, **≈** significa empate técnico: cualquier
 | **db15** | 📂 logs planos diarios | Bind mount (`/srv/acciones-ud/logs/{servicio}/`) | todos los ms# (escriben), inf03 y ms14 (leen) |
 | **db16** | 📂 backups | Bind mount (`/srv/acciones-ud/backups/`) | db01, db03, db06 |
 | **db17** | 💾 alloy_data | Volumen con nombre | inf03 |
+| **db21** | ☁️ Azure Blob Storage | Almacenamiento de objetos externo (fuera de la VPS) | db16 (copia cifrada), ms01 (avatares) |
+| **db22** | 💾 ms14_estado | Volumen con nombre (`acciones-ud-ms14-estado`, `/var/lib/ms14`) | ms14: historial de la tubería y outbox de `AlarmaTecnica` (S6-10b, 15-nov) |
 
 ### db01 · 🐘 PostgreSQL primario
 
@@ -1159,8 +1165,16 @@ En las recomendaciones de lenguaje, **≈** significa empate técnico: cualquier
 - **Tipo:** Bind mount (`/srv/acciones-ud/backups/`)
 - **Usado por:** db01, db03, db06
 - **Qué guarda:** Dumps de PostgreSQL, exports de MongoDB y snapshots de Elasticsearch.
-- **Configuración clave:** Copia diaria fuera de la VPS.
+- **Configuración clave:** Copia diaria fuera de la VPS, en db21. Rol `respaldos` de inf05 (timer diario 03:15): `pg_dump -Fc` por base y globales de db01, `mongodump` de db03, cifrado con age y `manifiesto.sha256`; 7 días en la VPS.
 - **Por qué existe:** Recuperación ante pérdida de datos.
+
+### db21 · ☁️ Azure Blob Storage
+
+- **Tipo:** Almacenamiento de objetos externo (cuenta `accionesudpatrones`, `eastus`, RA-GRS, nivel Hot). Nuevo el 8 nov 2026 (AUD-184); db18–db20 los usa la observabilidad de inf05.
+- **Usado por:** db16 (el rol `respaldos` de inf05 escribe; la prueba de restauración lee desde un equipo del equipo) y ms01 (contenedor privado `avatares`, desde el 14-nov, AUD-232).
+- **Qué guarda:** Los respaldos diarios de db16, **cifrados con age antes de salir de la VPS**, en `AAAA-MM-DD/`. En el contenedor `avatares`, el avatar predeterminado y la foto de perfil de cada usuario (`usuarios/{id}/`), con SAS propia de ms01. A futuro, los snapshots de db06 en otro contenedor.
+- **Configuración clave:** Acceso anónimo apagado, TLS 1.2, firewall con la IP de la VPS, un SAS por contenedor (solo Crear y Escribir, restringido a esa IP) en Infisical `prod` `/respaldos`. La llave privada age nunca está en la VPS. Ciclo de vida: Cool a los 7 días, borrar a los 60.
+- **Por qué existe:** Que una pérdida total de la VPS no se lleve también los respaldos. Pagado con créditos de Azure for Students: para el cliente se cotiza como respaldo externo con su costo real.
 
 ### db17 · 💾 alloy_data
 
@@ -1208,7 +1222,7 @@ Ejecuta todos los contenedores en la VPS con IP pública.
 
 ---
 
-## 6. APIs externas (ext01–ext07)
+## 6. APIs externas (ext01–ext08)
 
 | ID | API | Consume | Para qué | Observación |
 |---|---|---|---|---|
@@ -1217,14 +1231,17 @@ Ejecuta todos los contenedores en la VPS con IP pública.
 | **ext03** | 📈 Alpha Vantage | ms03 (alternativa) | API REST de cotizaciones, histórico e indicadores, con cobertura de algunas bolsas fuera de EE. UU. | Cuota gratuita muy limitada; útil como respaldo o para histórico, no para streaming. |
 | **ext04** | 🔷 Polygon.io | ms03 (alternativa) | REST y WebSocket de mercado de EE. UU. | El plan gratuito es limitado y con datos diferidos; verificar condiciones vigentes. |
 | **ext05** | 📱 Twilio | ms08 | Envío de SMS y WhatsApp; callbacks de estado de entrega. | Plan gratuito con números verificados (los 4 integrantes y el profesor). Twilio Verify es una alternativa para el MFA. |
-| **ext06** | ✉️ SendGrid | ms08 | Envío de correo transaccional (resúmenes, confirmaciones, reportes). | Pertenece a Twilio. |
+| **ext06** | ✉️ Resend | ms08 | Envío de correo transaccional (resúmenes, confirmaciones, reportes). | Reemplaza a SendGrid desde el 27-oct: dominio `accionesud.online` verificado, remitente `no-reply@accionesud.online`. API REST, sin SDK. |
 | **ext07** | 💳 Stripe | ms11 | Checkout, suscripciones (Billing), portal de cliente y webhooks. | Modo de prueba (sandbox) acordado en la reunión; webhooks entran por inf01 hacia ms11. |
+| **ext08** | ✈️ Telegram Bot API | ms08 | Canal de notificación adicional. El usuario vincula su cuenta con un enlace de un solo uso (ms01 guarda el chat). | Gratis; long polling, sin ruta pública. Pendiente de aprobación del cliente: se apaga con `TELEGRAM_ACTIVO`. |
 
 ---
 
 ## 7. Catálogo de eventos
 
 Los eventos de `/critico` se copian a `/soporte` con el plugin Shovel de RabbitMQ (ver inf02).
+
+Sobre, payload y reglas de versión de cada evento: [`contratos-eventos.md`](contratos-eventos.md) (v1, 26 oct).
 
 | Evento | Publica | Consumen | Canal |
 |---|---|---|---|

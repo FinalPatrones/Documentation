@@ -1,0 +1,124 @@
+# Sesión de verificación de inf02 · 2026-11-02 (hora de Bogotá, -05)
+# VPS 51.161.102.40, usuario ubuntu. Comandos ejecutados dentro del contenedor
+# acciones-ud-inf02 (rabbitmqctl, rabbitmqadmin 2.35.0). La contraseña de admin se
+# tomó de la variable de entorno del contenedor y no aparece en ningún log.
+# Datos personales de los eventos reales reemplazados por [omitido].
+
+$ docker ps --format "{{.Names}} {{.Status}}" | grep inf02
+acciones-ud-inf02 Up 36 minutes (healthy)
+
+$ rabbitmq-plugins list -e
+[E*] rabbitmq_management        4.4.0
+[e*] rabbitmq_management_agent  4.4.0
+[E*] rabbitmq_prometheus        4.4.0
+[E*] rabbitmq_shovel            4.4.0
+[E*] rabbitmq_shovel_management 4.4.0
+[e*] rabbitmq_web_dispatch      4.4.0
+
+$ rabbitmqctl -q list_queues -p /critico name messages consumers durable
+name             messages  consumers  durable
+shovel.soporte   0         1          true
+ms05.eventos     0         1          true
+ms04.eventos.dlq 0         0          true
+ms01.eventos     0         0          true
+ms06.eventos.dlq 0         0          true
+ms06.eventos     0         0          true
+ms05.eventos.dlq 1         0          true
+ms01.eventos.dlq 0         0          true
+ms04.eventos     0         0          true
+
+$ rabbitmqctl -q list_queues -p /soporte name messages consumers durable
+name             messages  consumers  durable
+ms12.eventos     0         0          true
+ms07.eventos     0         0          true
+ms10.eventos     4         0          true
+ms13.eventos.dlq 0         0          true
+ms12.eventos.dlq 0         0          true
+ms08.eventos.dlq 0         0          true
+ms07.eventos.dlq 0         0          true
+ms08.eventos     4         0          true
+ms13.eventos     0         0          true
+ms09.eventos     4         0          true
+ms09.eventos.dlq 0         0          true
+ms10.eventos.dlq 0         0          true
+
+$ rabbitmqctl -q shovel_status
+name               pending type    state   source                            destination                       vhost    last_changed         source_queue    destination_exchange forwarded
+critico-a-soporte  0       dynamic running amqp://localhost:5672/%2Fcritico  amqp://localhost:5672/%2Fsoporte  /critico 2026-11-03 00:48:55  shovel.soporte  acciones.eventos     0
+
+$ docker inspect -f "{{.State.StartedAt}} restarts={{.RestartCount}} host={{.Config.Hostname}}" acciones-ud-inf02
+2026-11-03T00:48:50.674323367Z restarts=0 host=inf02
+$ docker inspect -f "{{range .Mounts}}{{.Name}}:{{.Destination}} {{end}}" acciones-ud-inf02
+:/etc/rabbitmq/enabled_plugins rabbitmq_data:/var/lib/rabbitmq :/etc/rabbitmq/conf.d/90-acciones-ud.conf
+
+$ rabbitmqctl -q list_consumers -p /critico
+queue_name      channel_pid                      consumer_tag                            ack_required prefetch_count active
+shovel.soporte  <rabbit@inf02.1793666934.1134.0> amq.ctag-tY1-q1ZyQDir6JMmTE3PYw         true         1000           true
+ms05.eventos    <rabbit@inf02.1793666934.1197.0> ctag1.2ea789ba432d435fb70e48c857ef7cfd  true         10             true
+
+# --- Contenido de ms08.eventos sin sacarlo de la cola (ack_requeue_true) ---
+$ rabbitmqadmin get messages -V /soporte -q ms08.eventos -c 10 -a ack_requeue_true
+bytes exchange          routing_key        restantes propiedades / cuerpo
+372   acciones.eventos  UsuarioRegistrado  3  app_id: ms01, content_type: application/json, delivery_mode: 2, message_id: 7d2d8a9d-afa2-4ea3-bb4f-ccb21b515fbc, type: UsuarioRegistrado
+          {"tipo": "UsuarioRegistrado", "roles": ["INVERSIONISTA"], "correo": [omitido], "nombre": [omitido], "eventId": "7d2d8a9d-...", "version": 1, "productor": "ms01", "ocurridoEn": "2026-10-28T05:25:29.968Z"}
+349   acciones.eventos  UsuarioRegistrado  2  app_id: ms01, delivery_mode: 2, message_id: afea88b5-9bfc-4245-b376-7ebd423b3458
+          {"tipo": "UsuarioRegistrado", ..., "productor": "ms01", "ocurridoEn": "2026-10-29T19:22:58.990Z"}
+345   acciones.eventos  UsuarioRegistrado  1  app_id: ms01, delivery_mode: 2, message_id: a4bff763-aa3e-4a7e-9fe5-ca4e4b316da2
+          {"tipo": "UsuarioRegistrado", ..., "productor": "ms01", "ocurridoEn": "2026-10-30T01:28:47.018Z"}
+23    acciones.eventos  UsuarioRegistrado  0  delivery_mode: 2
+          {"Prueba":"Controlada"}
+
+# --- DLQ de ms05 (rechazo del consumidor real) ---
+$ rabbitmqadmin get messages -V /critico -q ms05.eventos.dlq -c 5 -a ack_requeue_true
+23  acciones.dlx  ms05.eventos  0  delivery_mode: 2, headers: {"x-death":[{"count":1,"exchange":"acciones.eventos","queue":"ms05.eventos","reason":"rejected","routing-keys":["UsuarioRegistrado"],"time":1793666744}],"x-first-death-reason":"rejected"}
+          {"Prueba":"Controlada"}
+# time 1793666744 = 2026-11-02 19:45:44 -05 (antes del reinicio de las 19:48:50)
+
+# --- Prueba controlada de DLQ en /soporte (consumidor pika 1.3.2, rechaza solo la prueba) ---
+== ANTES 2026-11-02T20:27:32-05:00
+/critico ms05.eventos       0
+/critico ms05.eventos.dlq   1
+/soporte ms08.eventos       4
+/soporte ms08.eventos.dlq   0
+/soporte ms09.eventos       4
+/soporte ms09.eventos.dlq   0
+/soporte ms10.eventos       4
+/soporte ms10.eventos.dlq   0
+== PRUEBA
+ms08.eventos: 4 leídos; 1 rechazado a la DLQ; 3 reales devueltos ['7d2d8a9d-afa2-4ea3-bb4f-ccb21b515fbc', 'afea88b5-9bfc-4245-b376-7ebd423b3458', 'a4bff763-aa3e-4a7e-9fe5-ca4e4b316da2']
+ms09.eventos: 4 leídos; 1 rechazado a la DLQ; 3 reales devueltos ['7d2d8a9d-afa2-4ea3-bb4f-ccb21b515fbc', 'afea88b5-9bfc-4245-b376-7ebd423b3458', 'a4bff763-aa3e-4a7e-9fe5-ca4e4b316da2']
+ms10.eventos: 4 leídos; 1 rechazado a la DLQ; 3 reales devueltos ['7d2d8a9d-afa2-4ea3-bb4f-ccb21b515fbc', 'afea88b5-9bfc-4245-b376-7ebd423b3458', 'a4bff763-aa3e-4a7e-9fe5-ca4e4b316da2']
+== DESPUES 2026-11-02T20:27:42-05:00
+/critico ms05.eventos       0
+/critico ms05.eventos.dlq   1
+/soporte ms08.eventos       3
+/soporte ms08.eventos.dlq   1
+/soporte ms09.eventos       3
+/soporte ms09.eventos.dlq   1
+/soporte ms10.eventos       3
+/soporte ms10.eventos.dlq   1
+
+$ rabbitmqadmin get messages -V /soporte -q ms08.eventos.dlq -c 5 -a ack_requeue_true
+23  acciones.dlx  ms08.eventos  0  delivery_mode: 2, headers: {"x-death":[{"count":1,"exchange":"acciones.eventos","queue":"ms08.eventos","reason":"rejected","routing-keys":["UsuarioRegistrado"],"time":1793669262}],"x-first-death-reason":"rejected"}
+          {"Prueba":"Controlada"}
+
+# --- Limpieza (solo DLQ con 1 mensaje y que fuera el de prueba) ---
+purgada /critico ms05.eventos.dlq (solo tenía la prueba)
+purgada /soporte ms08.eventos.dlq (solo tenía la prueba)
+purgada /soporte ms09.eventos.dlq (solo tenía la prueba)
+purgada /soporte ms10.eventos.dlq (solo tenía la prueba)
+imagen python retirada
+
+# --- Estado final 2026-11-02T20:28:08-05:00 ---
+/critico shovel.soporte 0 (1 consumidor) · ms05.eventos 0 (1 consumidor) · resto y DLQ en 0
+/soporte ms08.eventos 3 · ms09.eventos 3 · ms10.eventos 3 (eventos reales) · resto y DLQ en 0
+critico-a-soporte  dynamic  running
+inicio=2026-11-03T00:48:50.674323367Z hostname=inf02 salud=healthy
+
+$ rabbitmqctl -q list_connections user vhost state
+user    vhost     state
+ms05    /critico  running
+shovel  /soporte  running
+shovel  /critico  running
+# ms01 (Spring AMQP) no se reconectó tras el reinicio; lo esperable es que su CachingConnectionFactory abra la
+# conexión al publicar el siguiente evento (por confirmar con el próximo registro).
