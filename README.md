@@ -49,3 +49,9 @@ Documentation/
 **Propuestas:** la única propuesta del proyecto es la **híbrida de microservicios** (`arquitectura/propuestas/1-hibrida/`).
 
 **Fuente compartida:** la carpeta de Google Drive "Proyecto Final Patrones". Lo que se sube allá se trae aquí con nombre normalizado (`AAAA-MM-DD`, minúsculas, sin espacios).
+
+## Licencia
+
+Software propietario. © 2026 Daniel Mateo Ballesteros Molina, Carlos Alberto Barriga Gamez, Laura Culma y Alejandro Nuñez. Todos los derechos reservados.
+
+No se permite usar, copiar, modificar, distribuir ni desplegar este código sin autorización escrita de los titulares. El docente y los evaluadores de la Universidad Distrital pueden consultarlo y ejecutarlo para revisarlo y calificarlo. Las dependencias de terceros conservan sus propias licencias. Las condiciones completas están en [`LICENSE`](LICENSE).
